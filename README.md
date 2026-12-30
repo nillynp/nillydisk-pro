@@ -1,3 +1,7 @@
+## v1.3.0
+
+Updated disk analysis interface, shared optional Nilly Graphics login and separate local preferences per account. Scanning is available without signing in.
+
 # NillyDisk Pro — Ultra-Light Native Disk Space Analyzer, Treemap, SHA-256 Duplicate Finder & Safe Cleaner
 
 > **Πανάλαφρος native Win32 Αναλυτής Δίσκου, Διαδραστικό Treemap, Εύρεση Ακριβών Διπλοτύπων (SHA-256) & Ασφαλής Cache Cleaner για Windows 10/11!**

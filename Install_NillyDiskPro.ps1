@@ -1,6 +1,6 @@
 ﻿# ============================================================================
 # NillyDisk Pro — Universal Windows 10/11 Installer (Zero Admin · Portable)
-# created by Nilly graphics (Nillygraphics · Sotiris Christos) — https://nillygraphics.com/
+# created by Nilly graphics — https://nillygraphics.com/
 # Ultra-Light Native Disk Analyzer, Interactive Treemap, SHA-256 Duplicate Finder & Safe Cleaner
 # ============================================================================
 param([switch]$Silent)
@@ -14,7 +14,7 @@ $srcPath = Join-Path $root 'desktop\NillyDiskPro.cs'
 Write-Host ''
 Write-Host '  ============================================================' -ForegroundColor Cyan
 Write-Host '   NillyDisk Pro — Disk Analyzer, Treemap & SHA-256 Cleaner' -ForegroundColor White
-Write-Host '   created by Nilly graphics (Sotiris Christos)' -ForegroundColor DarkGray
+Write-Host '   created by Nilly graphics' -ForegroundColor DarkGray
 Write-Host '   https://nillygraphics.com/' -ForegroundColor DarkGray
 Write-Host '  ============================================================' -ForegroundColor Cyan
 Write-Host ''
@@ -23,7 +23,8 @@ Write-Host ''
 Get-ChildItem -Path $root -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
 
 # 2. Auto-compile NillyDiskPro.exe if missing or older than source
-$needBuild = (-not (Test-Path $exePath)) -or ((Test-Path $srcPath) -and ((Get-Item $srcPath).LastWriteTimeUtc -gt (Get-Item $exePath).LastWriteTimeUtc))
+$sources = @(Get-ChildItem -LiteralPath (Join-Path $root 'desktop') -Filter '*.cs' -File)
+$needBuild = !(Test-Path $exePath) -or @($sources | Where-Object { $_.LastWriteTimeUtc -gt (Get-Item $exePath).LastWriteTimeUtc }).Count -gt 0
 if ($needBuild) {
     $fxDir = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
     if (-not (Test-Path "$fxDir\csc.exe")) { $fxDir = 'C:\Windows\Microsoft.NET\Framework\v4.0.30319' }
@@ -35,7 +36,9 @@ if ($needBuild) {
         '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll'
     )
     if (Test-Path $icoPath) { $cscArgs += "/win32icon:$icoPath" }
-    $cscArgs += $srcPath
+    $cscArgs += '/r:System.Security.dll', '/r:System.Core.dll'
+    if (Test-Path $icoPath) { $cscArgs += "/resource:$icoPath,NillyDiskPro.ico" }
+    foreach ($file in $sources) { $cscArgs += $file.FullName }
     & $csc @cscArgs
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $exePath)) {
         throw "Αποτυχία μεταγλώττισης NillyDiskPro.exe (exit $LASTEXITCODE)"
@@ -73,7 +76,7 @@ foreach ($lnkPath in @(
     $sc = $wsh.CreateShortcut($lnkPath)
     $sc.TargetPath = $exePath
     $sc.WorkingDirectory = $root
-    $sc.Description = 'NillyDisk Pro — Native Disk Space Analyzer, Treemap, SHA-256 Duplicate Finder & Safe Cache Cleaner | created by Nilly graphics (Sotiris Christos)'
+    $sc.Description = 'NillyDisk Pro — Native Disk Space Analyzer, Treemap, SHA-256 Duplicate Finder & Safe Cache Cleaner | created by Nilly graphics'
     $sc.IconLocation = "$exePath,0"
     $sc.Save()
 }

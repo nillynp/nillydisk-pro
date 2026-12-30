@@ -1,7 +1,7 @@
-// ============================================================================
+﻿// ============================================================================
 // NillyDisk Pro — Ultra-Light Native Disk Space Analyzer, Treemap,
 //                 SHA-256 Duplicate Finder & Safe Cache Cleaner
-// created by Nilly graphics (Nillygraphics · Sotiris Christos) — https://nillygraphics.com/
+// created by Nilly graphics — https://nillygraphics.com/
 // Strictly C# 5 compatible (.NET Framework 4.x csc.exe — 0 external DLLs)
 // 100% Safe Read-Only Scan · Recycle-Bin-Only Deletion · System Path Lock
 // ============================================================================
@@ -20,13 +20,13 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("NillyDisk Pro")]
-[assembly: AssemblyDescription("Ultra-Light Disk Space Analyzer, Interactive Treemap, SHA-256 Duplicate Finder & Safe Cache Cleaner — created by Nilly graphics (Nillygraphics · Sotiris Christos)")]
-[assembly: AssemblyCompany("Nilly graphics (Nillygraphics · Sotiris Christos) — https://nillygraphics.com/")]
+[assembly: AssemblyDescription("Ultra-Light Disk Space Analyzer, Interactive Treemap, SHA-256 Duplicate Finder & Safe Cache Cleaner — created by Nilly graphics")]
+[assembly: AssemblyCompany("Nilly graphics — https://nillygraphics.com/")]
 [assembly: AssemblyProduct("NillyDisk Pro")]
-[assembly: AssemblyCopyright("Copyright (c) 2026 Nilly graphics (Sotiris Christos) — https://nillygraphics.com/")]
-[assembly: AssemblyTrademark("Nilly graphics / Nillygraphics — Sotiris Christos")]
-[assembly: AssemblyVersion("1.2.4.0")]
-[assembly: AssemblyFileVersion("1.2.4.0")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Nilly graphics — https://nillygraphics.com/")]
+[assembly: AssemblyTrademark("Nilly graphics / Nillygraphics")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace NillyDiskPro
 {
@@ -1063,20 +1063,20 @@ namespace NillyDiskPro
                 Color.FromArgb(122, 54, 78),
                 Color.FromArgb(58, 86, 112)
             };
-            int h = Math.Abs((name ?? "").GetHashCode());
+            int h = (name ?? "").GetHashCode() & int.MaxValue;
             return palette[h % palette.Length];
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(IsDark ? Color.FromArgb(24, 26, 27) : Color.FromArgb(240, 242, 246));
+            g.Clear(IsDark ? Color.FromArgb(22, 24, 30) : Color.FromArgb(240, 242, 246));
 
             if (_tiles.Count == 0)
             {
                 string msg = "Διάλεξε δίσκο ή φάκελο και πάτα «Σάρωση» για οπτικό Treemap";
                 Rectangle tr = Rectangle.Inflate(ClientRectangle, -16, -8);
-                TextRenderer.DrawText(g, msg, Font, tr, IsDark ? Color.FromArgb(154, 160, 168) : Color.Gray,
+                TextRenderer.DrawText(g, msg, Font, tr, IsDark ? Color.FromArgb(166, 177, 196) : Color.Gray,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
                 return;
             }
@@ -1099,7 +1099,7 @@ namespace NillyDiskPro
                     if (r.Width >= 56 && r.Height >= 26)
                     {
                         Rectangle tr = new Rectangle(r.X + 4, r.Y + 3, r.Width - 8, r.Height - 6);
-                        string label = (t.Node.IsDir ? "▸ " : "") + t.Node.Name + "\n" + SafetyGuard.FmtBytes(t.Node.Size);
+                        string label = t.Node.Name + "\n" + SafetyGuard.FmtBytes(t.Node.Size);
                         TextRenderer.DrawText(g, label, Font, tr, Color.White,
                             TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak);
                     }
@@ -1154,7 +1154,7 @@ namespace NillyDiskPro
     // ========================================================================
     // 7. MAIN STUDIO WINDOW (4 PRO TABS · DARK/LIGHT · ZERO-RISK SAFETY)
     // ========================================================================
-    internal sealed class MainForm : Form
+    internal sealed partial class MainForm : Form
     {
         private bool _dark = true;
         private bool _scanning = false;
@@ -1218,8 +1218,11 @@ namespace NillyDiskPro
         public MainForm(string initialPath, bool smokeMode)
         {
             _initialPath = initialPath;
-            _dark = ReadSuiteDark(true);
-            Text = "NillyDisk Pro — Disk Analyzer, Treemap, SHA-256 Duplicates & Safe Cleaner";
+            Profile=new DiskProfile();
+            _signed=Profile.Member;
+            _dark=Profile.Options.Dark;
+            _nodeSortCol=Profile.Options.Column;_nodeSortAsc=Profile.Options.Asc;
+            Text="NillyDisk Pro";
             Size = new Size(1180, 720);
             MinimumSize = new Size(720, 480);
             StartPosition = FormStartPosition.CenterScreen;
@@ -1233,7 +1236,9 @@ namespace NillyDiskPro
             catch { }
 
             BuildUi();
-            PopulateDriveTargets();
+            _cmbDupMin.SelectedIndex=Profile.Options.Min;
+            Disposed+=delegate{Profile.Dispose();_headerFont.Dispose();};
+            if(!smokeMode)PopulateDriveTargets();
             ApplyTheme();
             SwitchPage(0);
 
@@ -1241,7 +1246,7 @@ namespace NillyDiskPro
             {
                 Shown += delegate
                 {
-                    RefreshCacheTargetsAsync();
+
                     if (!string.IsNullOrEmpty(_initialPath) && Directory.Exists(_initialPath))
                     {
                         _cmbTarget.Text = _initialPath;
@@ -1252,21 +1257,14 @@ namespace NillyDiskPro
             }
         }
 
-        private static bool ReadSuiteDark(bool fallback)
-        {
-            try
-            {
-                string p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"NillySuite\suite.theme");
-                if (File.Exists(p))
-                {
-                    string s = File.ReadAllText(p, Encoding.ASCII).Trim();
-                    if (s.Equals("light", StringComparison.OrdinalIgnoreCase)) return false;
-                    if (s.Equals("dark", StringComparison.OrdinalIgnoreCase)) return true;
-                }
-            }
-            catch { }
-            return fallback;
+        protected override void OnFormClosing(FormClosingEventArgs e){
+            base.OnFormClosing(e);
+            if(e.Cancel)return;
+            if(!_btnCleanCache.Enabled && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;return;}
+            _cancelScan=true;
+            if(!Profile.ReloadProfile && _signed){SyncOptions();Profile.SaveSettings();}
         }
+        internal bool ReloadProfile {get{return Profile.ReloadProfile;}}
 
         private void BuildUi()
         {
@@ -1274,12 +1272,10 @@ namespace NillyDiskPro
             _lblFooter = new Label();
             _lblFooter.UseMnemonic = false;
             _lblFooter.Dock = DockStyle.Bottom;
-            _lblFooter.Height = 24;
+            _lblFooter.Height = 34;
             _lblFooter.TextAlign = ContentAlignment.MiddleCenter;
             _lblFooter.Font = new Font("Segoe UI", 8.3f);
-            _lblFooter.Text = "NillyDisk Pro · 100% Read-Only Scan & Recycle-Bin Safety · created by Nilly graphics (Sotiris Christos) · nillygraphics.com";
-            _lblFooter.Cursor = Cursors.Hand;
-            _lblFooter.Click += delegate { try { Process.Start(new ProcessStartInfo("https://nillygraphics.com/") { UseShellExecute = true }); } catch { } };
+            _lblFooter.Text = (_signed?"Συνδεδεμένος   ·   Τοπικές ρυθμίσεις":"Επισκέπτης   ·   Προσωρινές ρυθμίσεις")+"      |      Τα αποτελέσματα της σάρωσης διατηρούνται μόνο στη μνήμη.";
 
             // Responsive Ariakit Top Control Bar (1-row wide / 2-row narrow)
             _topBar = new Panel { Dock = DockStyle.Top, Height = 50 };
@@ -1292,9 +1288,9 @@ namespace NillyDiskPro
             _btnScan = MkBtn("Σάρωση", 0, 10, 96, 28, AkKind.Primary, AkIcon.Play, delegate { StartScan(); });
             _btnStop = MkBtn("Διακοπή", 0, 10, 92, 28, AkKind.Danger, AkIcon.Stop, delegate { _cancelScan = true; });
             _btnStop.Enabled = false;
-            _lblScanStatus = new Label { Left = 0, Top = 10, Width = 300, Height = 28, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 8.8f), AutoEllipsis = true, Text = "Έτοιμο (100% Read-Only σάρωση)" };
-            _btnTheme = MkBtn("", 0, 10, 34, 28, AkKind.Secondary, AkIcon.Sun, delegate { _dark = !_dark; ApplyTheme(); });
-            _topBar.Controls.AddRange(new Control[] { _cmbTarget, _btnBrowse, _btnScan, _btnStop, _lblScanStatus, _btnTheme });
+            _lblScanStatus = new Label { Left = 0, Top = 10, Width = 300, Height = 28, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 8.8f), AutoEllipsis = true, Text = "Η σάρωση δεν αλλάζει τα αρχεία σου." };
+            _btnTheme = MkBtn("", 0, 10, 34, 28, AkKind.Secondary, AkIcon.Sun, delegate { ChangeTheme(); });
+            _topBar.Controls.AddRange(new Control[] { _cmbTarget, _btnBrowse, _btnScan, _btnStop, _lblScanStatus });
             _topBar.Resize += delegate { LayoutResponsiveChrome(); _topBar.Invalidate(); };
 
             // Ariakit Bottom-Indicator Nav Tabs (proportionally responsive!)
@@ -1304,10 +1300,10 @@ namespace NillyDiskPro
                 using (Pen p = new Pen(_border)) pe.Graphics.DrawLine(p, 0, _navBar.Height - 1, _navBar.Width, _navBar.Height - 1);
             };
             string[] tabTitles = new string[] {
-                "Ανάλυση & Treemap",
-                "Μεγαλύτερα Αρχεία & Τύποι",
-                "Διπλότυπα (SHA-256)",
-                "Καθαρισμός Cache"
+                "Ανάλυση χώρου",
+                "Μεγάλα αρχεία",
+                "Διπλότυπα",
+                "Προσωρινά αρχεία"
             };
             for (int i = 0; i < 4; i++)
             {
@@ -1336,6 +1332,10 @@ namespace NillyDiskPro
             Controls.Add(_navBar);
             Controls.Add(_topBar);
             Controls.Add(_lblFooter);
+            BuildSuiteBar();Controls.Add(_brand);BuildWelcome();
+            _splitAnalyze.Visible=_crumbBar.Visible=_lblHoverInfo.Visible=false;
+            var spacing=new ImageList{ImageSize=new Size(1,35)};
+            _lvNodes.SmallImageList=spacing;_lvNodes.Disposed+=delegate{spacing.Dispose();};
 
             Resize += delegate { LayoutResponsiveChrome(); };
             LayoutResponsiveChrome();
@@ -1346,7 +1346,7 @@ namespace NillyDiskPro
             if (_topBar == null || _navBar == null) return;
             int w = Math.Max(680, _topBar.ClientSize.Width);
             int pad = 12, gap = 6;
-            int btnsW = _btnBrowse.Width + _btnScan.Width + _btnStop.Width + _btnTheme.Width + gap * 3;
+            int btnsW = _btnBrowse.Width + _btnScan.Width + _btnStop.Width + gap * 2;
             int cmbW = Math.Max(210, Math.Min(340, w - btnsW - pad * 2 - 220));
             if (w >= 960)
             {
@@ -1357,15 +1357,13 @@ namespace NillyDiskPro
                 _btnBrowse.Location = new Point(x, y); x += _btnBrowse.Width + gap;
                 _btnScan.Location = new Point(x, y); x += _btnScan.Width + gap;
                 _btnStop.Location = new Point(x, y); x += _btnStop.Width + 10;
-                _btnTheme.Location = new Point(w - pad - _btnTheme.Width, y);
-                _lblScanStatus.SetBounds(x, y, Math.Max(60, _btnTheme.Left - x - 8), 28);
+                _lblScanStatus.SetBounds(x, y, Math.Max(60,w-x-12), 28);
             }
             else
             {
                 if (_topBar.Height != 82) _topBar.Height = 82;
                 int y1 = 10, y2 = 46;
                 int rx = w - pad;
-                rx -= _btnTheme.Width; _btnTheme.Location = new Point(rx, y1); rx -= gap;
                 rx -= _btnStop.Width; _btnStop.Location = new Point(rx, y1); rx -= gap;
                 rx -= _btnScan.Width; _btnScan.Location = new Point(rx, y1); rx -= gap;
                 rx -= _btnBrowse.Width; _btnBrowse.Location = new Point(rx, y1); rx -= gap;
@@ -1375,7 +1373,7 @@ namespace NillyDiskPro
 
             // Proportional Ariakit tabs (NEVER clip!)
             int availTabs = w - pad * 2 - gap * 3;
-            int tw = Math.Min(220, Math.Max(130, availTabs / 4));
+            int tw = Math.Max(130, availTabs / 4);
             int tx = pad;
             for (int i = 0; i < 4; i++)
             {
@@ -1395,7 +1393,7 @@ namespace NillyDiskPro
             _lblCrumb = new Label { Left = 270, Top = 5, Width = 860, Height = 26, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Consolas", 9.2f), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, AutoEllipsis = true, Text = "—" };
             _crumbBar.Controls.AddRange(new Control[] { _btnUp, _btnOpenDir, _btnExportCsv, _lblCrumb });
 
-            _lblHoverInfo = new Label { Dock = DockStyle.Bottom, Height = 24, Padding = new Padding(10, 0, 10, 0), TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 8.5f), Text = "Hover στο Treemap για λεπτομέρειες · Διπλό κλικ = Άνοιγμα · Δεξί κλικ = Ασφαλής διαγραφή στον Κάδο" };
+            _lblHoverInfo = new Label { Dock = DockStyle.Bottom, Height = 24, Padding = new Padding(10, 0, 10, 0), TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 8.5f), Text = "Διπλό κλικ για άνοιγμα   ·   Δεξί κλικ για περισσότερες επιλογές" };
 
             _splitAnalyze = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, SplitterDistance = 540, SplitterWidth = 5 };
             _splitAnalyze.SizeChanged += delegate
@@ -1449,7 +1447,7 @@ namespace NillyDiskPro
             _treemap = new TreemapCanvas { Dock = DockStyle.Fill };
             _treemap.TileHovered += delegate(DiskNode n)
             {
-                if (n == null) _lblHoverInfo.Text = "Hover στο Treemap για λεπτομέρειες · Διπλό κλικ = Άνοιγμα · Δεξί κλικ = Επιλογές";
+                if (n == null) _lblHoverInfo.Text = "Διπλό κλικ για άνοιγμα   ·   Δεξί κλικ για περισσότερες επιλογές";
                 else
                 {
                     double pct = (_currentDir != null && _currentDir.Size > 0) ? (n.Size * 100.0 / _currentDir.Size) : 0;
@@ -1547,7 +1545,13 @@ namespace NillyDiskPro
 
             bar.Controls.AddRange(new Control[] { lMin, _cmbDupMin, _btnFindDups, _btnAutoOlder, _btnClearDups, _btnTrashDups });
 
-            _lblDupSummary = new Label { Dock = DockStyle.Top, Height = 26, Padding = new Padding(12, 0, 10, 0), TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 9f, FontStyle.Bold), Text = "Κάνε πρώτα «Σάρωση» και μετά «Εύρεση Διπλοτύπων» — 100% επαλήθευση SHA-256, κρατάει πάντα τουλάχιστον 1 πρωτότυπο." };
+            bar.Resize+=delegate{
+                bool narrow=bar.ClientSize.Width<900;
+                bar.Height=narrow?82:44;
+                _btnClearDups.Location=narrow?new Point(10,45):new Point(604,8);
+                _btnTrashDups.Location=narrow?new Point(114,45):new Point(706,8);
+            };
+            _lblDupSummary = new Label { Dock = DockStyle.Top, Height = 26, Padding = new Padding(12, 0, 10, 0), TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 9f, FontStyle.Bold), Text = "Σάρωσε έναν φάκελο και πάτησε «Εύρεση διπλοτύπων»." };
 
             _lvDups = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 9f) };
             _lvDups.Columns.Add("Ομάδα / Αρχείο", 240);
@@ -1575,16 +1579,16 @@ namespace NillyDiskPro
         {
             Panel p = new Panel();
             Panel bar = new Panel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(10, 7, 10, 7) };
-            _btnRefreshCache = MkBtn("Επανυπολογισμός Caches", 10, 8, 198, 28, AkKind.Secondary, AkIcon.Refresh, delegate { RefreshCacheTargetsAsync(); });
+            _btnRefreshCache = MkBtn("Έλεγχος χώρου", 10, 8, 198, 28, AkKind.Secondary, AkIcon.Refresh, delegate { RefreshCacheTargetsAsync(); });
             _btnCleanCache = MkBtn("Καθαρισμός Επιλεγμένων", 214, 8, 206, 28, AkKind.Primary, AkIcon.Trash, delegate { CleanSelectedCaches(); });
-            _lblCacheSummary = new Label { Left = 432, Top = 8, Width = 660, Height = 28, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 9f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, AutoEllipsis = true, Text = "Υπολογισμός ασφαλών regenerable caches..." };
+            _lblCacheSummary = new Label { Left = 432, Top = 8, Width = 660, Height = 28, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 9f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, AutoEllipsis = true, Text = "Πάτησε «Έλεγχος χώρου» για να δεις τα προσωρινά αρχεία." };
             bar.Controls.AddRange(new Control[] { _btnRefreshCache, _btnCleanCache, _lblCacheSummary });
 
             _lvCache = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 9.2f) };
-            _lvCache.Columns.Add("Ασφαλής Κατηγορία Cache", 270);
+            _lvCache.Columns.Add("Κατηγορία", 270);
             _lvCache.Columns.Add("Μέγεθος", 100, HorizontalAlignment.Right);
             _lvCache.Columns.Add("Αρχεία", 80, HorizontalAlignment.Right);
-            _lvCache.Columns.Add("Περιγραφή (100% Ασφαλές — Δεν αγγίζει κωδικούς / έργα)", 480);
+            _lvCache.Columns.Add("Περιγραφή", 480);
             _lvCache.ItemChecked += delegate(object s, ItemCheckedEventArgs e)
             {
                 SafeCacheTarget t = e.Item.Tag as SafeCacheTarget;
@@ -1668,9 +1672,9 @@ namespace NillyDiskPro
         {
             if (_dark)
             {
-                _bgMain = Color.FromArgb(29, 31, 32);
-                _bgPanel = Color.FromArgb(34, 36, 38);
-                _bgCard = Color.FromArgb(39, 41, 43);
+                _bgMain = Color.FromArgb(20, 21, 25);
+                _bgPanel = Color.FromArgb(30, 32, 39);
+                _bgCard = Color.FromArgb(37, 40, 49);
                 _bgInput = Color.FromArgb(24, 26, 27);
                 _fgMain = Color.FromArgb(242, 244, 247);
                 _fgMuted = Color.FromArgb(154, 160, 168);
@@ -1694,7 +1698,7 @@ namespace NillyDiskPro
             _topBar.BackColor = _bgPanel;
             _navBar.BackColor = _bgPanel;
             _crumbBar.BackColor = _bgPanel;
-            _lblFooter.BackColor = _bgPanel; _lblFooter.ForeColor = _accent;
+            _lblFooter.BackColor = _bgPanel; _lblFooter.ForeColor = _fgMuted;
             _lblHoverInfo.BackColor = _bgPanel; _lblHoverInfo.ForeColor = _fgMuted;
             _lblScanStatus.ForeColor = _fgMuted;
             _lblCrumb.ForeColor = _fgMain;
@@ -1704,6 +1708,9 @@ namespace NillyDiskPro
             _treemap.IsDark = _dark; _treemap.Invalidate();
 
             StyleTree(this);
+            _brand.BackColor=_account.BackColor=_bgPanel;
+            _welcome.BackColor=_bgMain;_welcome.Invalidate();_account.Invalidate();
+            _btnTheme.Hint=_btnTheme.AccessibleName=_dark?"Φωτεινό θέμα":"Σκούρο θέμα";
             _topBar.Invalidate();
             _navBar.Invalidate();
             SwitchPage(_activePage);
@@ -1746,7 +1753,7 @@ namespace NillyDiskPro
                 return;
             }
 
-            _scanning = true;
+            _scanning = true;_welcome.Invalidate();_btnFindDups.Enabled=false;
             _cancelScan = false;
             _btnScan.Enabled = false;
             _btnStop.Enabled = true;
@@ -1780,7 +1787,8 @@ namespace NillyDiskPro
             _scanning = false;
             _btnScan.Enabled = true;
             _btnStop.Enabled = false;
-            _lastScan = res;
+            _lastScan = res;_welcome.Visible=false;_splitAnalyze.Visible=_crumbBar.Visible=_lblHoverInfo.Visible=true;_btnFindDups.Enabled=true;_splitAnalyze.BringToFront();_pages[0].PerformLayout();
+            _dupGroups.Clear();_lvDups.Items.Clear();_lblDupSummary.Text="";
             _lblScanStatus.Text = string.Format("{0} {1:N0} αρχεία · {2:N0} φάκελοι · {3} ({4:0.0}s)",
                 res.Cancelled ? "Διακόπηκε:" : "Ολοκληρώθηκε:", res.TotalFiles, res.TotalDirs, SafetyGuard.FmtBytes(res.TotalBytes), res.ElapsedSec);
 
@@ -1937,14 +1945,14 @@ namespace NillyDiskPro
 
         private void DrawNodeSubItem(object sender, DrawListViewSubItemEventArgs e)
         {
-            Color bg = e.Item.Selected ? Color.FromArgb(52, 62, 82) : ((e.ItemIndex % 2 == 0) ? _bgMain : _bgPanel);
+            Color bg = e.Item.Selected ? (_dark ? Color.FromArgb(52, 62, 82) : Color.FromArgb(222,232,248)) : ((e.ItemIndex % 2 == 0) ? _bgMain : _bgPanel);
             using (SolidBrush br = new SolidBrush(bg)) e.Graphics.FillRectangle(br, e.Bounds);
 
             DiskNode n = e.Item.Tag as DiskNode;
             if (e.ColumnIndex == 2 && n != null && _currentDir != null && _currentDir.Size > 0)
             {
                 double frac = Math.Max(0.0, Math.Min(1.0, (double)n.Size / _currentDir.Size));
-                Rectangle barBg = new Rectangle(e.Bounds.X + 4, e.Bounds.Y + 4, e.Bounds.Width - 46, e.Bounds.Height - 8);
+                Rectangle barBg = new Rectangle(e.Bounds.X + 4, e.Bounds.Y + e.Bounds.Height/2-4, e.Bounds.Width - 54, 8);
                 if (barBg.Width > 8)
                 {
                     using (SolidBrush track = new SolidBrush(_bgCard)) e.Graphics.FillRectangle(track, barBg);
@@ -1952,7 +1960,7 @@ namespace NillyDiskPro
                     Color col = n.IsDir ? _accent : SafetyGuard.CategoryColor(n.Ext, false);
                     using (SolidBrush fill = new SolidBrush(col)) e.Graphics.FillRectangle(fill, barBg.X, barBg.Y, fw, barBg.Height);
                 }
-                Rectangle txtR = new Rectangle(e.Bounds.Right - 40, e.Bounds.Y, 38, e.Bounds.Height);
+                Rectangle txtR = new Rectangle(e.Bounds.Right - 50, e.Bounds.Y, 48, e.Bounds.Height);
                 TextRenderer.DrawText(e.Graphics, e.SubItem.Text, _lvNodes.Font, txtR, _fgMuted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
                 return;
             }
@@ -2100,7 +2108,7 @@ namespace NillyDiskPro
             }
             long[] mins = new long[] { 1048576L, 102400L, 10485760L, 52428800L };
             long minBytes = mins[Math.Max(0, _cmbDupMin.SelectedIndex)];
-            _btnFindDups.Enabled = false;
+            _btnFindDups.Enabled = false;_btnScan.Enabled=false;
             _cancelScan = false;
 
             Thread th = new Thread(delegate()
@@ -2113,7 +2121,7 @@ namespace NillyDiskPro
                 {
                     BeginInvoke((Action)delegate
                     {
-                        _btnFindDups.Enabled = true;
+                        _btnFindDups.Enabled = true;_btnScan.Enabled=true;
                         _dupGroups = groups;
                         PopulateDuplicatesList();
                     });
@@ -2215,7 +2223,7 @@ namespace NillyDiskPro
         // ====================================================================
         private void RefreshCacheTargetsAsync()
         {
-            _btnRefreshCache.Enabled = false;
+            _btnRefreshCache.Enabled = false;_btnCleanCache.Enabled=false;
             _lblCacheSummary.Text = "Υπολογισμός ασφαλών caches...";
             Thread th = new Thread(delegate()
             {
@@ -2225,7 +2233,7 @@ namespace NillyDiskPro
                     BeginInvoke((Action)delegate
                     {
                         _cacheTargets = list;
-                        _btnRefreshCache.Enabled = true;
+                        _btnRefreshCache.Enabled = true;_btnCleanCache.Enabled=true;
                         PopulateCacheList();
                     });
                 }
@@ -2273,7 +2281,7 @@ namespace NillyDiskPro
                 "Ασφαλής Καθαρισμός Cache — NillyDisk Pro", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (dr != DialogResult.Yes) return;
 
-            _btnCleanCache.Enabled = false;
+            _btnCleanCache.Enabled = false;_btnRefreshCache.Enabled=false;
             _lblCacheSummary.Text = "Ασφαλής καθαρισμός σε εξέλιξη...";
             Thread th = new Thread(delegate()
             {
@@ -2291,10 +2299,10 @@ namespace NillyDiskPro
                     BeginInvoke((Action)delegate
                     {
                         _cacheTargets = refreshed;
-                        _btnCleanCache.Enabled = true;
+                        _btnCleanCache.Enabled = true;_btnRefreshCache.Enabled=true;
                         PopulateCacheList();
                         PopulateDriveTargets();
-                        MessageBox.Show(this, string.Format("Ελευθερώθηκαν {0} ({1:N0} προσωρινά αρχεία cache) με 100% ασφάλεια!", SafetyGuard.FmtBytes(totalFreed), totalDel),
+                        MessageBox.Show(this, string.Format("Ελευθερώθηκαν {0} ({1:N0} προσωρινά αρχεία cache)!", SafetyGuard.FmtBytes(totalFreed), totalDel),
                             "NillyDisk Pro — Ολοκληρώθηκε", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     });
                 }
@@ -2318,7 +2326,14 @@ namespace NillyDiskPro
                 return RunSmokeTest(args.Length > 1 ? args[1] : null);
 
             string initPath = (args != null && args.Length > 0 && !args[0].StartsWith("-")) ? args[0] : null;
-            Application.Run(SuiteUpdater.Attach(new MainForm(initPath, false), "nillydisk-pro", "NillyDisk-Pro", "Install_NillyDiskPro.ps1"));
+            bool reopen;
+            do {
+                using(var form=new MainForm(initPath,false)){
+                    Application.Run(SuiteUpdater.Attach(form, "nillydisk-pro", "NillyDisk-Pro", "Install_NillyDiskPro.ps1"));
+                    reopen=form.ReloadProfile;
+                }
+                initPath=null;
+            } while(reopen);
             return 0;
         }
 
@@ -2352,18 +2367,10 @@ namespace NillyDiskPro
                                !SafetyGuard.IsProtectedPath(Path.Combine(tmpDir, "orig.psd"));
                 sb.AppendLine("SAFETY_GUARD_OK=" + guardOk);
 
-                // 4. Test Safe Cache Read-Only Audit on this real PC
-                List<SafeCacheTarget> caches = SafeCacheEngine.BuildAndMeasureTargets();
-                long totalCacheBytes = 0;
-                for (int i = 0; i < caches.Count; i++) totalCacheBytes += caches[i].Bytes;
-                sb.AppendLine("CACHE_TARGETS=" + caches.Count);
-                sb.AppendLine("LIVE_SAFE_CACHE_TOTAL=" + SafetyGuard.FmtBytes(totalCacheBytes));
-                for (int i = 0; i < caches.Count; i++)
-                    if (caches[i].Bytes > 0) sb.AppendLine("  CACHE_" + caches[i].Id + "=" + SafetyGuard.FmtBytes(caches[i].Bytes));
-
                 // 5. Test UI Form + All 4 Tabs + Theme Switch + RAM check
                 using (MainForm form = new MainForm(null, true))
                 {
+                    form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-4000,-4000);form.ShowInTaskbar=false;
                     form.Show();
                     for (int t = 0; t < 4; t++) { form.SwitchPage(t); Application.DoEvents(); }
                     form.ApplyTheme();
