@@ -25,8 +25,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("NillyDisk Pro")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Nilly graphics — https://nillygraphics.com/")]
 [assembly: AssemblyTrademark("Nilly graphics / Nillygraphics")]
-[assembly: AssemblyVersion("1.3.4.0")]
-[assembly: AssemblyFileVersion("1.3.4.0")]
+[assembly: AssemblyVersion("1.3.5.0")]
+[assembly: AssemblyFileVersion("1.3.5.0")]
 
 namespace NillyDiskPro
 {
@@ -1176,7 +1176,7 @@ namespace NillyDiskPro
         // Top Bar
         private Panel _topBar;
         private ComboBox _cmbTarget;
-        private AkButton _btnBrowse, _btnScan, _btnStop, _btnTheme;
+        private AkButton _btnBrowse, _btnScan, _btnStop;
         private Label _lblScanStatus;
 
         // Nav Tabs
@@ -1289,7 +1289,6 @@ namespace NillyDiskPro
             _btnStop = MkBtn("Διακοπή", 0, 10, 92, 28, AkKind.Danger, AkIcon.Stop, delegate { _cancelScan = true; });
             _btnStop.Enabled = false;
             _lblScanStatus = new Label { Left = 0, Top = 10, Width = 300, Height = 28, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 8.8f), AutoEllipsis = true, Text = "Η σάρωση δεν αλλάζει τα αρχεία σου." };
-            _btnTheme = MkBtn("", 0, 10, 34, 28, AkKind.Secondary, AkIcon.Sun, delegate { ChangeTheme(); });
             _topBar.Controls.AddRange(new Control[] { _cmbTarget, _btnBrowse, _btnScan, _btnStop, _lblScanStatus });
             _topBar.Resize += delegate { LayoutResponsiveChrome(); _topBar.Invalidate(); };
 
@@ -1704,13 +1703,11 @@ namespace NillyDiskPro
             _lblCrumb.ForeColor = _fgMain;
             _lblDupSummary.BackColor = _bgPanel; _lblDupSummary.ForeColor = _fgMain;
             _lblCacheSummary.ForeColor = _fgMain;
-            _btnTheme.Icon = _dark ? AkIcon.Sun : AkIcon.Moon;
             _treemap.IsDark = _dark; _treemap.Invalidate();
 
             StyleTree(this);
             _brand.BackColor=_account.BackColor=_bgPanel;
             _welcome.BackColor=_bgMain;_welcome.Invalidate();_account.Invalidate();
-            _btnTheme.Hint=_btnTheme.AccessibleName=_dark?"Φωτεινό θέμα":"Σκούρο θέμα";
             _topBar.Invalidate();
             _navBar.Invalidate();
             SwitchPage(_activePage);

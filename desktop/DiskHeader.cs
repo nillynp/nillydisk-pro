@@ -63,8 +63,6 @@ namespace NillyDiskPro
             };
             _account.Click+=delegate{ShowAccountMenu();};
             _brand.Controls.Add(_account);
-            _btnTheme.SetBounds(ClientSize.Width-119,12,37,36);
-            _brand.Controls.Add(_btnTheme);_btnTheme.Anchor=AnchorStyles.Top|AnchorStyles.Right;
             _brand.Paint+=delegate(object o,PaintEventArgs e){using(var p=new Pen(_border))e.Graphics.DrawLine(p,0,59,_brand.Width,59);};
             _account.Location=new Point(ClientSize.Width-72,9);
             _account.Anchor=AnchorStyles.Top|AnchorStyles.Right;
