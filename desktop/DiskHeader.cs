@@ -68,7 +68,9 @@ namespace NillyDiskPro
             _account.Anchor=AnchorStyles.Top|AnchorStyles.Right;
         }
         private void ShowAccountMenu() {
-            NillyHub.SuiteMenu.Open(_account,Dark,ManageAccount,ChangeTheme);
+            NillyHub.SuiteMenu.Open(_account,Dark,ManageAccount,null,delegate(bool night){
+                Profile.Options.Dark=_dark=night;ApplyTheme();
+            });
         }
 
         private bool _signed;
