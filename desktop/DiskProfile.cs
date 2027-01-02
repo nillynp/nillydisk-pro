@@ -114,7 +114,7 @@ namespace NillyDiskPro
                 return;
             }
             
-            if(!available) MessageBox.Show(owner,"Κλείσε τις άλλες εφαρμογές της σουίτας που χρησιμοποιούν τον λογαριασμό και δοκίμασε ξανά.","NillyDiskPro");
+            if(!available) MessageBox.Show(owner,"Δεν ήταν δυνατή η πρόσβαση στο τοπικό προφίλ. Δοκίμασε ξανά.","NillyDiskPro");
         }
     }
 }
